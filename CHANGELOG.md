@@ -1,5 +1,9 @@
 # WorkshopPower -- historial de versiones
 
+## 2.11.1 -- 2026-11-28
+
+- fix: buttons, chips and tabs no longer show a framed shadow around them (the invisible touch area was drawing Vuetify's raise shadow)
+
 ## 2.11.0 -- 2026-11-23
 
 - rediseno de la familia (23-nov) con las piezas de front: barra compacta (la frase de la pagina queda solo para lectores de pantalla), la escala de la familia (botones de 32 con area de toque de 40, el principal 36, campos 36) y ningun x-small (chips de dato de 24, iconos de 16)
