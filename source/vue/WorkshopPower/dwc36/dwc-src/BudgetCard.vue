@@ -16,11 +16,15 @@
 		</div>
 
 		<div v-if="editing" class="budget-edit">
-			<v-text-field
-				v-model="draft" :label="$t('plugins.WorkshopPower.consumption.budget_label')" dense outlined hide-details="auto"
-				inputmode="decimal" :error-messages="invalid ? $t('plugins.WorkshopPower.consumption.budget_invalid') : ''" class="budget-field"
-				@keyup.enter="commit()"
-			/>
+			<wf-field
+				id="budget-limit" class="budget-field" :label="$t('plugins.WorkshopPower.consumption.budget_label')"
+				:message="invalid ? $t('plugins.WorkshopPower.consumption.budget_invalid') : ''" level="error"
+			>
+				<v-text-field
+					id="budget-limit" v-model="draft" :aria-label="$t('plugins.WorkshopPower.consumption.budget_label')" dense outlined hide-details
+					inputmode="decimal" :error="invalid" @keyup.enter="commit()"
+				/>
+			</wf-field>
 			<v-btn small depressed color="primary" @click="commit()">{{ $t('plugins.WorkshopPower.consumption.budget_save') }}</v-btn>
 			<v-btn small text @click="editing = false">{{ $t('plugins.WorkshopPower.consumption.budget_cancel') }}</v-btn>
 		</div>
@@ -45,11 +49,13 @@
 </template>
 
 <script>
+import WfField from './WfField.vue' // vue/_shared36
 import { fmtKwh, costText } from './money.js'
 import { budgetState } from './job-insights.js'
 import { parseLimit } from './budget-store.js'
 
 export default {
+	components: { WfField },
 	props: {
 		limit: { type: Number, default: 0 },
 		monthKwh: { type: Number, default: null },
@@ -112,6 +118,9 @@ export default {
 	flex-wrap: wrap;
 	gap: 8px;
 	margin-left: auto;
+}
+.budget-edit > .v-btn {
+	margin-top: 36px;
 }
 .budget-edit {
 	display: flex;

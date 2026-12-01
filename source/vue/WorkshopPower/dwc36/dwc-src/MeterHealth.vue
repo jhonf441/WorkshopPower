@@ -7,7 +7,23 @@
 			<span class="text-caption grey--text">{{ healthState.detail }}</span>
 		</div>
 			<help-line class="mt-1" :text="$t('plugins.WorkshopPower.meterConfig.the_meter_answers_over_wifi_and')" />
-		<div class="health-tiles mt-2">
+		<!-- several meters: each one has its own health; one meter: the figures of the process -->
+		<div v-if="meters.length > 1" class="health-meters mt-2">
+			<div v-for="m in meters" :key="m.key" class="health-tile" :class="m.ok ? '' : 'health-notice'">
+				<div class="d-flex align-center" style="gap:6px">
+					<v-icon small :color="m.ok ? 'success' : 'error'" aria-hidden="true">{{ m.ok ? 'mdi-check-circle' : 'mdi-alert-circle' }}</v-icon>
+					<b class="text-body-2">{{ m.name }}</b>
+					<span class="text-caption grey--text">{{ $t(m.ok ? 'plugins.WorkshopPower.meterConfig.ok' : 'plugins.WorkshopPower.meterConfig.not_responding') }}</span>
+				</div>
+				<template v-if="m.health">
+					<div class="text-caption">{{ $t('plugins.WorkshopPower.meterConfig.last_reading') }}: <b>{{ m.health.age_s != null ? age(m.health.age_s) : '--' }}</b></div>
+					<div class="text-caption">{{ $t('plugins.WorkshopPower.meterConfig.meter_counts', { good: m.health.ok, failed: m.health.failed, pct: success(m.health) }) }}</div>
+					<div v-if="m.health.ms != null" class="text-caption">{{ $t('plugins.WorkshopPower.meterConfig.meter_answer', { s: (m.health.ms / 1000).toFixed(1), retries: m.health.retries }) }}</div>
+					<div v-if="m.health.failed && m.health.error" class="text-caption warning--text">{{ $t('plugins.WorkshopPower.meterConfig.meter_last_error', { error: m.health.error }) }}</div>
+				</template>
+			</div>
+		</div>
+		<div v-else class="health-tiles mt-2">
 			<div class="health-tile">
 				<div class="health-l">{{ $t('plugins.WorkshopPower.meterConfig.last_reading') }}</div>
 				<div class="health-v">{{ health.age_ok_s != null ? age(health.age_ok_s) : '--' }}</div>
@@ -26,10 +42,10 @@
 			<div class="health-tile">
 				<div class="health-l">{{ $t('plugins.WorkshopPower.meterConfig.time_between_readings') }}</div>
 				<div class="health-v">{{ health.interval_avg != null ? Math.round(health.interval_avg) + $t('plugins.WorkshopPower.meterConfig.s') : '--' }}</div>
-				<div class="health-s">{{ health.interval_max != null ? $t('plugins.WorkshopPower.meterConfig.max') + Math.round(health.interval_max) + ' s (5 min)' : '' }}</div>
+				<div class="health-s">{{ health.interval_max != null ? $t('plugins.WorkshopPower.meterConfig.max') + ' ' + Math.round(health.interval_max) + ' s (5 min)' : '' }}</div>
 			</div>
 		</div>
-		<div v-if="health.detail" class="text-caption mt-2 health-detail"><v-icon small class="mr-1" aria-hidden="true">mdi-information-outline</v-icon>{{ health.detail }}</div>
+		<div v-if="meters.length <= 1 && health.detail" class="text-caption mt-2 health-detail"><v-icon small class="mr-1" aria-hidden="true">mdi-information-outline</v-icon>{{ health.detail }}</div>
 		<div v-if="health.error && health.age_error_s != null && health.age_error_s < 3600" class="text-caption mt-1 warning--text">
 			<v-icon small color="warning" aria-hidden="true">mdi-alert</v-icon> {{ $t('plugins.WorkshopPower.meterConfig.last_failure_at', { time: health.error_hour, error: health.error }) }}
 		</div>
@@ -45,6 +61,10 @@ import HelpLine from './HelpLine.vue' // vue/_shared36
 export default {
 	components: { HelpLine },
 	computed: {
+		meters() {
+			const ca = dataOf(pluginOf(this.$store.state.machine.model.plugins, 'service'), 'consumptionCurrent')
+			return (ca && ca.meters) || []
+		},
 		health() {
 			const pl = pluginOf(this.$store.state.machine.model.plugins, 'service')
 			const si = dataOf(pl, 'servicesInternal')
@@ -75,6 +95,10 @@ export default {
 		}
 	},
 	methods: {
+		success(h) {
+			const total = h.ok + h.failed
+			return total ? Math.round(h.ok / total * 100) : 0
+		},
 		age(sec) {
 			sec = Math.round(sec)
 			if (sec < 60) {
@@ -95,6 +119,11 @@ export default {
 	padding: 10px 12px;
 	border-radius: 8px;
 	background: rgba(128, 128, 128, 0.06);
+}
+.health-meters {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 8px;
 }
 .health-tiles {
 	display: grid;

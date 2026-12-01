@@ -1,5 +1,18 @@
 # WorkshopPower -- historial de versiones
 
+## 2.13.0 -- 2026-11-29
+
+- Tuya accounts have their own card, apart from the meters. Several accounts can be saved, added or removed one by one, and a search lists the devices of all of them. Needs WorkshopService 2.69.0 or later
+- Period, Jobs and History say which meter they show and what Total adds up
+- With more than one meter, the health card shows each one on its own: good and failed readings, last reading, answer time, retries and last failure
+- Fields and buttons of the meter and tariff forms are aligned
+
+## 2.12.0 -- 2026-11-29
+
+- A meter is added without typing its local key: with the Access ID and Access Secret of a Tuya cloud project, the search lists your devices by name and the service takes the key. The key can still be typed by hand
+- A meter that was paired again, so its key changed, is marked in the search
+- The search says what it found on the network and what it found in the accounts
+
 ## 2.11.1 -- 2026-11-28
 
 - fix: buttons, chips and tabs no longer show a framed shadow around them (the invisible touch area was drawing Vuetify's raise shadow)

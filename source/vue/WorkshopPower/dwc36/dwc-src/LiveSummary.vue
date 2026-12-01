@@ -72,6 +72,7 @@
 				{{ m.name }}: <b>{{ m.ok ? Math.round(m.power_w) + ' W' : $t('plugins.WorkshopPower.common.no_reading') }}</b><span v-if="m.inside_of" class="live-part"> {{ $t('plugins.WorkshopPower.consumption.part_of', { name: nameOf(m.inside_of) }) }}</span>
 			</span>
 		</div>
+		<div v-if="meters.length > 1" class="wp-note">{{ $t('plugins.WorkshopPower.consumption.picker_how', { names: meters.filter(m => !m.inside_of).map(m => m.name).join(' + ') }) }}</div>
 		<div v-if="costHour !== null" class="wp-note">{{ $t('plugins.WorkshopPower.consumption.cost_per_hour_now', { cost: costHour }) }}</div>
 		<div class="wp-note">{{ $t('plugins.WorkshopPower.consumption.units_hint') }}</div>
 	</div>

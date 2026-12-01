@@ -126,6 +126,11 @@ Picture 4: "Detailed history" with the time range button (red rectangle), tiles 
 
 Picture 5: "Meter settings": the list of meters with "Add meter" and "Edit" (red rectangles), and "Meter health" below. ID, address, version and key are blurred.
 
+#### Tuya accounts (optional)
+- What: with the Access ID and Access Secret of a Tuya cloud project (platform.tuya.com) the search lists your devices by name and the service takes each local key, so you do not type it. Several accounts can be saved and removed one by one.
+- How: 1. Pair the meter with the Smart Life or Tuya Smart app. 2. Create a cloud project in your region and link that app account to it. 3. Add the account in the card "Tuya accounts". 4. Add the meter and search.
+- Watch out: a meter is not added to any account from this page; it belongs to the app account you paired it with. This talks to the Tuya cloud (see Safety notes). Needs the "IoT Core" service of the project, whose free trial expires and can be extended on platform.tuya.com.
+
 #### Meter list and state
 - What: each meter with its name, state dot, current power ("Answering"), the roles (here "powers the system" and "cut last") and its ID, IP, version and key (partly hidden).
 - Where: card "Meter settings" (picture 5).
@@ -135,7 +140,7 @@ Picture 5: "Meter settings": the list of meters with "Add meter" and "Edit" (red
 - What: "Add meter" registers another meter; "Edit" changes the name, the device data and the roles of one.
 - Where: red rectangles in picture 5.
 - How: 1. Press "Add meter" or "Edit". 2. Fill the data. 3. Save, or cancel.
-- Watch out: For a Tuya meter the local key changes every time the device is paired again in the Tuya app: run the `tinytuya` wizard again if the reading stops. The reading uses `updatedps(["6"])`, which fails about one time in three on the local network, so the service retries up to 4 times.
+- Watch out: For a Tuya meter the local key changes every time the device is paired again in the Tuya app: search again and save it (or type the new key). If the reading stops, check also that the meter kept its IP address: reserve it in your router. The reading uses `updatedps(["6"])`, which fails about one time in three on the local network, so the service retries up to 4 times.
 
 ![Meter health](img/06-meter-health.png)
 
@@ -183,13 +188,14 @@ Risk: **Low**. Read this before installing; the full document is `security.md` o
 
 **Files it writes:**
 - consumption history in the service database
-- the key of the Tuya meter in `/opt/dsf/conf/workshop-secrets.json` (mode 600)
+- the key of each Tuya meter and the Access Secret of each Tuya account in `/opt/dsf/conf/workshop-secrets.json` (mode 600)
 
 **What it needs outside the zip** (each one is a separate step you do on purpose and can undo):
 - `tinytuya` to read the meter on your network (done by the service)
 
 **Safety notes:**
 - Reading the meter does not need internet. The tariff and the monthly limit are yours.
+- Optional: with the Access ID and Access Secret of your own Tuya cloud project the service asks the Tuya cloud for your meters and their keys, only when you add the account or search. Without an account nothing goes to Tuya.
 
 Uninstalling removes the plugin folder; your data in `0:/sys/workshop/` and `/opt/dsf/conf/workshop-*.json` stays.
 

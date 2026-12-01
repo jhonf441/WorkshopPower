@@ -1,5 +1,6 @@
 <template>
 	<div class="meter-config">
+		<tuya-accounts :accounts="accounts" @listed="onListed" @removed="onAccountRemoved" />
 		<!-- Meters: one card each, the editor is a block of its own -->
 		<div class="meter-current">
 			<v-icon :color="live ? 'success' : 'grey'" class="mr-2" aria-hidden="true">mdi-meter-electric-outline</v-icon>
@@ -33,19 +34,39 @@
 							<v-btn icon small text :aria-label="$t('plugins.WorkshopPower.meterConfig.close_editor')" @click="closeEditor()"><v-icon>mdi-close</v-icon></v-btn>
 						</div>
 						<div class="editor-body">
-							<!-- guide: where the ID and the local key come from (open for a new meter, closed for an existing one) -->
-							<v-btn small text color="primary" class="px-0 mb-1" :aria-expanded="guideOpen ? 'true' : 'false'" @click="guideOpen = !guideOpen">
-								<v-icon small left>{{ guideOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>{{ $t(guideOpen ? 'plugins.WorkshopPower.meterConfig.guide_hide' : 'plugins.WorkshopPower.meterConfig.guide_show') }}
-							</v-btn>
-							<div v-show="guideOpen">
-				<!-- Paso 1 -->
+				<!-- Paso 1: the search, always at hand: a meter paired again is updated from here -->
 				<div class="step">
 					<div class="step-num">1</div>
 					<div class="step-body">
-						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.which_device_works') }}</div>
-						<div class="text-body-2">
+						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.find_your_meters') }}</div>
+						<div class="text-body-2 mb-2">
 							{{ $t('plugins.WorkshopPower.meterConfig.a_smart_meter_breaker_or_plug') }} <b>Tuya / Smart Life</b> {{ $t('plugins.WorkshopPower.meterConfig.that_shows_in_the_app') }}
 							<b>{{ $t('plugins.WorkshopPower.meterConfig.power_w_voltage_v_and_current') }}</b>{{ $t('plugins.WorkshopPower.meterConfig.it_must_be_on_the_same') }} <b>{{ $t('plugins.WorkshopPower.meterConfig.fixed_ip') }}</b> {{ $t('plugins.WorkshopPower.meterConfig.on_the_router_dhcp_reservation_if') }}
+						</div>
+						<div v-if="!accounts.length" class="text-body-2 warning--text mb-2">{{ $t('plugins.WorkshopPower.meterConfig.search_without_account') }}</div>
+						<v-btn small outlined color="primary" :loading="searching" @click="search()">
+							<v-icon small left>mdi-radar</v-icon>{{ $t('plugins.WorkshopPower.meterConfig.search_meters') }}
+						</v-btn>
+						<div v-if="searched" class="text-caption mt-1" aria-live="polite">{{ searched }}</div>
+						<div v-for="e in cloudErrors" :key="e.account" class="text-caption error--text mt-1">{{ e.name }}: {{ e.error }}</div>
+						<div v-if="cloudError" class="text-caption error--text mt-1">{{ cloudError }}</div>
+						<div v-if="searchError" class="text-caption error--text mt-1">{{ searchError }}</div>
+						<div v-if="found || listed" class="mt-2">
+							<div v-if="!rows.length" class="text-caption grey--text">
+								{{ $t('plugins.WorkshopPower.meterConfig.none_found_check_that_it_s') }}
+							</div>
+							<div
+								v-for="d in rows" :key="d.id + d.ip"
+								class="encontrado" :class="{ 'found-sel': form.id === d.id }"
+								role="button" tabindex="0" @click="pickFound(d)" @keydown.enter="pickFound(d)"
+							>
+								<v-icon small class="mr-2">mdi-wifi</v-icon>
+								<span class="text-body-2">{{ d.name || $t('plugins.WorkshopPower.meterConfig.unknown_device') }}</span>
+								<span class="text-caption grey--text ml-2 meter-data">{{ d.ip || $t('plugins.WorkshopPower.meterConfig.not_on_the_network') }} &middot; {{ d.id }} &middot; v{{ d.version || '?' }}</span>
+								<v-chip v-if="d.account && accounts.length > 1" small outlined class="ml-2">{{ d.account }}</v-chip>
+								<v-chip v-if="d.keyChanged" small class="ml-2" color="warning" text-color="black">{{ $t('plugins.WorkshopPower.meterConfig.paired_again') }}</v-chip>
+								<v-chip v-if="configuredOf(d)" small class="ml-2" color="success" text-color="black">{{ $t('plugins.WorkshopPower.meterConfig.already_configured', { name: configuredOf(d).name }) }}</v-chip>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -53,63 +74,6 @@
 				<!-- Paso 2 -->
 				<div class="step">
 					<div class="step-num">2</div>
-					<div class="step-body">
-						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.get_the_id_and_local_key') }}</div>
-						<div class="text-body-2">
-							{{ $t('plugins.WorkshopPower.meterConfig.tuya_doesn_t_show_the') }} <b>{{ $t('plugins.WorkshopPower.meterConfig.local_key') }}</b> {{ $t('plugins.WorkshopPower.meterConfig.in_the_app_you_have_to') }} <code>tinytuya</code>:
-						</div>
-						<ol class="text-body-2 steps-list">
-							<li>{{ $t('plugins.WorkshopPower.meterConfig.create_a_free_account_at') }} <b>iot.tuya.com</b> &rarr; <i>{{ $t('plugins.WorkshopPower.meterConfig.cloud_create_cloud_project') }}</i>
-								{{ $t('plugins.WorkshopPower.meterConfig.your_account_s_region_e_g') }} <i>Western America</i>).</li>
-							<li>{{ $t('plugins.WorkshopPower.meterConfig.in_the_project') }} <i>Devices &rarr; Link App Account</i> {{ $t('plugins.WorkshopPower.meterConfig.and_scan_the_qr_with_the') }}</li>
-							<li>{{ $t('plugins.WorkshopPower.meterConfig.copy_the') }} <b>Access ID</b> {{ $t('plugins.WorkshopPower.meterConfig.and_the') }} <b>Access Secret</b> {{ $t('plugins.WorkshopPower.meterConfig.of_the_project_tab') }} <i>Overview</i>).</li>
-							<li>{{ $t('plugins.WorkshopPower.meterConfig.on_the_system_ssh_run_the') }}
-								<div class="command">
-									<code>cd ~ &amp;&amp; python3 -m tinytuya wizard</code>
-									<v-btn :aria-label="$t('plugins.WorkshopPower.shared.aria_copy')" small icon @click="copy('cd ~ && python3 -m tinytuya wizard')"><v-icon small>mdi-content-copy</v-icon></v-btn>
-								</div>
-							</li>
-							<li>{{ $t('plugins.WorkshopPower.meterConfig.when_done_the_file') }} <code>~/devices.json</code> {{ $t('plugins.WorkshopPower.meterConfig.has_for_each_device_its') }} <b>id</b> {{ $t('plugins.WorkshopPower.meterConfig.and_its') }} <b>key</b> {{ $t('plugins.WorkshopPower.meterConfig.local_key_2') }}</li>
-						</ol>
-						<div class="text-caption warning--text">
-							{{ $t('plugins.WorkshopPower.meterConfig.if_you_re_pair_the_device') }}
-						</div>
-					</div>
-				</div>
-
-				<!-- Paso 3 -->
-				<div class="step">
-					<div class="step-num">3</div>
-					<div class="step-body">
-						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.find_the_device_on_the_network') }}</div>
-						<div class="text-body-2 mb-2">{{ $t('plugins.WorkshopPower.meterConfig.finds_the_ip_and_protocol_version') }}</div>
-						<v-btn small outlined color="primary" :loading="searching" @click="search()">
-							<v-icon small left>mdi-radar</v-icon>{{ $t('plugins.WorkshopPower.meterConfig.search_the_network_10_s') }}
-						</v-btn>
-						<div v-if="searchError" class="text-caption error--text mt-1">{{ searchError }}</div>
-						<div v-if="found" class="mt-2">
-							<div v-if="!found.length" class="text-caption grey--text">
-								{{ $t('plugins.WorkshopPower.meterConfig.none_found_check_that_it_s') }}
-							</div>
-							<div
-								v-for="d in found" :key="d.ip + d.id"
-								class="encontrado" :class="{ 'found-sel': form.id === d.id }"
-								@click="pickFound(d)"
-							>
-								<v-icon small class="mr-2">mdi-wifi</v-icon>
-								<span class="text-body-2">{{ d.ip }}</span>
-								<span class="text-caption grey--text ml-2 meter-data">{{ d.id }} &middot; v{{ d.version || '?' }}</span>
-								<v-chip v-if="configuredOf(d)" small class="ml-2" color="success" text-color="black">{{ $t('plugins.WorkshopPower.meterConfig.already_configured', { name: configuredOf(d).name }) }}</v-chip>
-								<v-chip v-else-if="d.current" small class="ml-2" color="success" text-color="black">{{ $t('plugins.WorkshopPower.meterConfig.in_use') }}</v-chip>
-							</div>
-						</div>
-					</div>
-				</div>
-
-							</div>
-				<!-- Paso 4 -->
-				<div class="step">
-					<div class="step-num">4</div>
 					<div class="step-body">
 						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.meter_data') }}</div>
 						<v-row dense>
@@ -119,10 +83,12 @@
 								</wf-field>
 							</v-col>
 							<v-col cols="12" sm="6">
-								<v-text-field v-model.trim="form.ip" label="IP" placeholder="192.168.1.50" dense outlined hide-details="auto" />
+								<wf-field id="mc-ip" label="IP">
+									<v-text-field id="mc-ip" v-model.trim="form.ip" aria-label="IP" placeholder="192.168.1.50" dense outlined hide-details="auto" />
+								</wf-field>
 							</v-col>
 							<v-col cols="12" sm="8">
-								<wf-field id="mc-local-key" :label="$t('plugins.WorkshopPower.meterConfig.local_key_3')" :message="sameId ? $t('plugins.WorkshopPower.meterConfig.leave_empty_to_keep_key') : ''">
+								<wf-field id="mc-local-key" :label="$t('plugins.WorkshopPower.meterConfig.local_key_3')" :message="fromCloud ? $t('plugins.WorkshopPower.meterConfig.key_from_the_account') : sameId ? $t('plugins.WorkshopPower.meterConfig.leave_empty_to_keep_key') : ''">
 									<v-text-field
 										id="mc-local-key" v-model="form.key" :aria-label="$t('plugins.WorkshopPower.meterConfig.local_key_3')" dense outlined hide-details="auto"
 										:type="viewKey ? 'text' : 'password'" autocomplete="off"
@@ -131,11 +97,16 @@
 								</wf-field>
 							</v-col>
 							<v-col cols="12" sm="4">
-								<v-select v-model="form.version" :items="versions" :label="$t('plugins.WorkshopPower.meterConfig.version')" dense outlined hide-details="auto" />
+								<wf-field id="mc-version" :label="$t('plugins.WorkshopPower.meterConfig.version')">
+									<v-select id="mc-version" v-model="form.version" :items="versions" :aria-label="$t('plugins.WorkshopPower.meterConfig.version')" dense outlined hide-details="auto" />
+								</wf-field>
 							</v-col>
 						</v-row>
 
 							<help-fold class="mb-3" :items="[{ title: $t('plugins.WorkshopPower.meterConfig.device_id'), what: $t('plugins.WorkshopPower.meterConfig.id_field_hint') }, { title: $t('plugins.WorkshopPower.meterConfig.local_key_3'), what: $t('plugins.WorkshopPower.meterConfig.key_field_hint') }]" />
+						<div v-if="pairedAgain" class="text-caption warning--text">{{ $t('plugins.WorkshopPower.meterConfig.paired_again_note') }}</div>
+						<div v-else-if="replaces" class="text-caption warning--text">{{ $t('plugins.WorkshopPower.meterConfig.replaces_note', { name: currentSel.name }) }}</div>
+						<div v-if="form.id && !canTest" class="text-caption warning--text">{{ $t('plugins.WorkshopPower.meterConfig.why_no_test') }}</div>
 						<div class="actions">
 								<v-btn small text @click="closeEditor()">{{ $t('plugins.WorkshopPower.meterConfig.cancel_editor') }}</v-btn>
 								<v-spacer />
@@ -168,29 +139,43 @@
 
 				<!-- Paso 5: papel del medidor -->
 				<div v-if="currentSel" class="step">
-					<div class="step-num">5</div>
+					<div class="step-num">3</div>
 					<div class="step-body">
 						<div class="step-title">{{ $t('plugins.WorkshopPower.meterConfig.how_it_is_connected_and_what') }}</div>
 						<v-row dense>
-							<v-col cols="12" sm="6"><v-text-field v-model.trim="aj.name" :label="$t('plugins.WorkshopPower.meterConfig.name')" dense outlined hide-details /></v-col>
 							<v-col cols="12" sm="6">
-								<v-select v-model="aj.inside_of" :items="optionsInside" :label="$t('plugins.WorkshopPower.meterConfig.connection')" dense outlined hide-details />
+								<wf-field id="mc-name" :label="$t('plugins.WorkshopPower.meterConfig.name')">
+									<v-text-field id="mc-name" v-model.trim="aj.name" :aria-label="$t('plugins.WorkshopPower.meterConfig.name')" dense outlined hide-details />
+								</wf-field>
+							</v-col>
+							<v-col cols="12" sm="6">
+								<wf-field id="mc-connection" :label="$t('plugins.WorkshopPower.meterConfig.connection')">
+									<v-select id="mc-connection" v-model="aj.inside_of" :items="optionsInside" :aria-label="$t('plugins.WorkshopPower.meterConfig.connection')" dense outlined hide-details />
+								</wf-field>
 							</v-col>
 						</v-row>
 						<div class="text-caption grey--text mt-1">
 							{{ $t('plugins.WorkshopPower.meterConfig.own_line_its_consumption_adds_to') }}
 						</div>
 						<v-checkbox v-model="aj.feeds_pi" dense hide-details :label="$t('plugins.WorkshopPower.meterConfig.powers_the_system_cutting_it_shuts')" />
-						<div class="d-flex align-center flex-wrap" style="gap:8px">
-							<v-checkbox v-model="aj.short" dense hide-details :label="$t('plugins.WorkshopPower.meterConfig.cut_on_shutdown_shut_down_when')" />
-							<v-text-field v-if="aj.short && !aj.feeds_pi" v-model.number="aj.order" type="number" :label="$t('plugins.WorkshopPower.meterConfig.order')" dense outlined hide-details style="max-width:90px" />
-						</div>
+						<v-checkbox v-model="aj.short" dense hide-details :label="$t('plugins.WorkshopPower.meterConfig.cut_on_shutdown_shut_down_when')" />
+						<wf-field v-if="aj.short && !aj.feeds_pi" id="mc-order" class="mt-2 narrow-field" :label="$t('plugins.WorkshopPower.meterConfig.order')">
+							<v-text-field id="mc-order" v-model.number="aj.order" type="number" :aria-label="$t('plugins.WorkshopPower.meterConfig.order')" dense outlined hide-details />
+						</wf-field>
 						<div class="text-caption grey--text">{{ $t('plugins.WorkshopPower.meterConfig.the_ones_that_don_t_power') }}</div>
-						<div class="d-flex align-center flex-wrap mt-2" style="gap:8px">
-							<v-select v-model="aj.watchesCal" :items="optionsWatches" :label="$t('plugins.WorkshopPower.meterConfig.watch_a_heater')" dense outlined hide-details style="max-width:230px" />
-							<v-text-field v-if="aj.watchesCal" v-model.number="aj.threshold" type="number" :label="$t('plugins.WorkshopPower.meterConfig.alert_above_w')" dense outlined hide-details style="max-width:150px" />
-							<v-checkbox v-if="aj.watchesCal" v-model="aj.cutSiAlarm" dense hide-details :label="$t('plugins.WorkshopPower.meterConfig.and_cut_this_meter')" />
-						</div>
+						<v-row dense class="mt-2">
+							<v-col cols="12" sm="6">
+								<wf-field id="mc-watch" :label="$t('plugins.WorkshopPower.meterConfig.watch_a_heater')">
+									<v-select id="mc-watch" v-model="aj.watchesCal" :items="optionsWatches" :aria-label="$t('plugins.WorkshopPower.meterConfig.watch_a_heater')" dense outlined hide-details />
+								</wf-field>
+							</v-col>
+							<v-col v-if="aj.watchesCal" cols="12" sm="6">
+								<wf-field id="mc-threshold" :label="$t('plugins.WorkshopPower.meterConfig.alert_above_w')">
+									<v-text-field id="mc-threshold" v-model.number="aj.threshold" type="number" :aria-label="$t('plugins.WorkshopPower.meterConfig.alert_above_w')" dense outlined hide-details />
+								</wf-field>
+							</v-col>
+						</v-row>
+						<v-checkbox v-if="aj.watchesCal" v-model="aj.cutSiAlarm" dense hide-details :label="$t('plugins.WorkshopPower.meterConfig.and_cut_this_meter')" />
 						<div class="text-caption grey--text">
 							{{ $t('plugins.WorkshopPower.meterConfig.safety_alarm_if_this_meter_draws') }}
 						</div>
@@ -227,6 +212,7 @@ import { dataOf } from './plugin-data.js'
 import MeterCard from './MeterCard.vue'
 import MeterHealth from './MeterHealth.vue'
 import HelpFold from './HelpFold.vue' // vue/_shared36
+import TuyaAccounts from './TuyaAccounts.vue'
 import WfField from './WfField.vue' // vue/_shared36
 import ErrorNotice from './ErrorNotice.vue' // vue/_shared36
 import WfActionButton from './WfActionButton.vue' // vue/_shared36 (FASE2)
@@ -234,11 +220,11 @@ import WfResult from './WfResult.vue' // vue/_shared36 (FASE2)
 import { createAction } from './workshop-action.js' // vue/_shared36 (FASE2)
 
 export default {
-	components: { HelpFold, ErrorNotice, WfField, MeterCard, MeterHealth, WfActionButton, WfResult },
+	components: { HelpFold, ErrorNotice, TuyaAccounts, WfField, MeterCard, MeterHealth, WfActionButton, WfResult },
 	mixins: [roleMixin],
 	// the meter data (its local key too) of the previous person stays in no field: it is read again (onSessionChange)
-	sessionData: ['meter', 'meters', 'orderCut', 'sel', 'newName', 'aj', 'queried', 'queryError', 'form', 'viewKey', 'found', 'searchError', 'testResult', 'testedWith', 'open'],
-	sessionErrors: ['queryError', 'searchError'], // what a refusal or a failure said: cleared when the person signs in, out or changes role (role-mixin.js)
+	sessionData: ['meter', 'meters', 'orderCut', 'sel', 'newName', 'aj', 'queried', 'queryError', 'form', 'viewKey', 'found', 'searchError', 'testResult', 'testedWith', 'open', 'accounts', 'listed', 'cloudError', 'cloudErrors', 'searched'],
+	sessionErrors: ['queryError', 'searchError', 'cloudError'], // what a refusal or a failure said: cleared when the person signs in, out or changes role (role-mixin.js)
 	props: {
 		live: { type: Boolean, default: false },
 		openEditor: { type: Boolean, default: false }
@@ -255,6 +241,12 @@ export default {
 			saveAct: createAction({ run: () => this.doSave() }),
 			settingsAct: createAction({ run: () => this.doSaveSettings() }),
 			forgetAct: createAction({ run: () => this.doForget(), arm: 'double' }),
+			// the Tuya cloud accounts (never a secret), the devices they listed (never a key) and what the last search said
+			accounts: [],
+			listed: null,
+			cloudError: null,
+			cloudErrors: [],
+			searched: '',
 			querying: false,
 			queryError: null, // the error of the last read of the meters (a refusal too): the page says its cause
 			queried: false,
@@ -267,8 +259,7 @@ export default {
 			searchError: null,
 			testing: false,
 			testResult: null,
-			testedWith: null,
-			guideOpen: true // step by step guide to the ID and the local key: open for a new meter, closed for an existing one
+			testedWith: null
 		};
 	},
 	computed: {
@@ -300,7 +291,27 @@ export default {
 			return !!(m && this.form.id && this.form.id === m.id);
 		},
 		canTest() {
-			return !!(this.form.id && this.form.ip && (this.form.key || this.sameId));
+			return !!(this.form.id && this.form.ip && (this.form.key || this.sameId || this.fromCloud));
+		},
+		// the service has the key of this device (an account listed it): nothing has to be typed
+		fromCloud() {
+			return !!(this.listed && this.listed.some(d => d.id === this.form.id));
+		},
+		pairedAgain() {
+			return !!(this.currentSel && this.listed && this.listed.some(d => d.id === this.form.id && d.key_changed));
+		},
+		// editing a card with ANOTHER device in the form: it will replace the device of that meter
+		replaces() {
+			return !!(this.currentSel && this.form.id && this.form.id !== this.currentSel.id);
+		},
+		// the devices of the account with the address the network search saw, then what only the network search found
+		rows() {
+			const lan = this.found || [];
+			const out = (this.listed || []).map(d => {
+				const seen = lan.find(x => x.id === d.id);
+				return { id: d.id, name: d.name, account: d.account, ip: seen ? seen.ip : '', version: seen ? seen.version : '', keyChanged: !!d.key_changed };
+			});
+			return out.concat(lan.filter(x => !out.some(d => d.id === x.id)).map(x => ({ id: x.id, name: '', account: '', ip: x.ip, version: x.version, keyChanged: false })));
 		},
 		signature() {
 			return JSON.stringify(this.form);
@@ -334,6 +345,7 @@ export default {
 			this.meter = r.meter || null;
 			this.meters = r.meters || [];
 			this.orderCut = r.order_cut || [];
+			if (r.accounts) this.accounts = r.accounts;
 		},
 		nameOf(key) {
 			const m = this.meters.find(x => x.key === key);
@@ -354,8 +366,34 @@ export default {
 			this.testResult = null;
 			this.resetActs();
 			this.loadSettings();
-			this.guideOpen = false;
-			this.open = true;
+						this.open = true;
+		},
+		// what meter.cloud answered (a search, or an account just added)
+		onListed(r) {
+			this.applyState(r);
+			this.listed = r.devices || [];
+			this.cloudErrors = r.errors || [];
+			this.cloudError = null;
+		},
+		onAccountRemoved(r) {
+			this.applyState(r);
+			this.listed = null;
+			this.cloudErrors = [];
+			this.searched = '';
+		},
+		async searchAccounts() {
+			if (!this.accounts.length) return;
+			try {
+				const r = await this.m9003('cloud');
+				if (r.ok) {
+					this.onListed(r);
+				} else {
+					this.listed = null;
+					this.cloudError = r.error;
+				}
+			} catch (e) {
+				this.cloudError = isRefusal(e) ? refusalNow(e, 'technician') : i18n.t('plugins.WorkshopPower.meterConfig.no_response') + (e.message || e);
+			}
 		},
 		// closes the editor and forgets what was typed (the list of meters stays as it was)
 		closeEditor() {
@@ -375,8 +413,7 @@ export default {
 			this.form = { id: '', ip: '', key: '', version: '3.3' };
 			this.testResult = null;
 			this.resetActs();
-			this.guideOpen = true;
-			this.open = true;
+						this.open = true;
 			this.$nextTick(() => { const e = this.$el.querySelector('.editor'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 		},
 		loadSettings() {
@@ -450,10 +487,15 @@ export default {
 		async search() {
 			this.searching = true;
 			this.searchError = null;
+			this.cloudError = null;
+			this.cloudErrors = [];
+			this.searched = '';
 			try {
+				await this.searchAccounts(); // one after the other: two slow calls at once may be refused
 				const r = await this.m9003('search');
 				if (r.ok) {
 					this.found = r.devices || [];
+					this.searched = i18n.t('plugins.WorkshopPower.meterConfig.search_summary', { network: this.found.length, accounts: this.listed ? this.listed.length : 0 });
 				} else {
 					this.searchError = r.error;
 				}
@@ -467,22 +509,23 @@ export default {
 		configuredOf(d) {
 			return this.meters.find(m => m.id === d.id) || null;
 		},
-		// a configured one opens its own card (with the IP the search saw); a new one fills the editor
+		// a configured one opens its own card (with the IP the search saw); another one fills the editor
 		pickFound(d) {
 			const m = this.configuredOf(d);
 			if (!m) {
 				this.use(d);
+				if (this.isNew && d.name) this.newName = d.name;
 				return;
 			}
-			this.edit(m);
-			this.form.ip = d.ip;
+			if (!this.currentSel || this.currentSel.key !== m.key) this.edit(m);
+			this.use(d);
 		},
 		use(d) {
 			if (d.id !== this.form.id) {
 				this.form.key = '';
 			}
 			this.form.id = d.id;
-			this.form.ip = d.ip;
+			if (d.ip) this.form.ip = d.ip;
 			if (this.versions.includes(d.version)) {
 				this.form.version = d.version;
 			}
@@ -514,6 +557,10 @@ export default {
 			this.newName = null;
 			this.form.key = '';
 			this.testedWith = this.signature;
+			if (this.listed) {
+				// the saved meter now has the key of the account
+				this.listed = this.listed.map(d => d.id === this.form.id ? Object.assign({}, d, { key_changed: false }) : d);
+			}
 			this.loadSettings();
 			this.$emit('changed');
 			return { text: i18n.t('plugins.WorkshopPower.meterConfig.saved_live_readings_use_this_meter') };
@@ -528,33 +575,6 @@ export default {
 			this.sel = null;
 			this.open = false;
 			this.$emit('changed');
-		},
-		// navigator.clipboard only exists on https or localhost; DWC on the workshop network is plain http, so the
-		// hidden textarea is the way that works there
-		copy(txt) {
-			try {
-				if (navigator.clipboard && window.isSecureContext) {
-					navigator.clipboard.writeText(txt).catch(() => this.copyOld(txt));
-					return;
-				}
-			} catch (e) {
-				// the old way below
-			}
-			this.copyOld(txt);
-		},
-		copyOld(txt) {
-			try {
-				const ta = document.createElement('textarea');
-				ta.value = String(txt);
-				ta.setAttribute('readonly', '');
-				ta.style.cssText = 'position:fixed;left:-1000px;top:0;opacity:0;';
-				document.body.appendChild(ta);
-				ta.select();
-				document.execCommand('copy');
-				document.body.removeChild(ta);
-			} catch (e) {
-				// nothing works: the text can be selected by hand
-			}
 		}
 	}
 };
@@ -666,11 +686,8 @@ export default {
 .steps-list li {
 	margin-bottom: 4px;
 }
-.command {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	margin-top: 2px;
+.narrow-field {
+	max-width: 140px;
 }
 .encontrado {
 	display: flex;

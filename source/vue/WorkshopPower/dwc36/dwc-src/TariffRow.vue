@@ -14,16 +14,20 @@
 		</div>
 		<v-expand-transition>
 			<div v-if="canChange" v-show="open">
-				<v-row dense class="mt-1 align-center">
+				<v-row dense class="mt-1 align-end">
 					<v-col cols="5" sm="3">
-						<v-select v-model="currency" :items="currencies" :label="$t('plugins.WorkshopPower.consumption.currency')" dense hide-details outlined />
+						<wf-field id="tariff-currency" :label="$t('plugins.WorkshopPower.consumption.currency')">
+							<v-select id="tariff-currency" v-model="currency" :items="currencies" :aria-label="$t('plugins.WorkshopPower.consumption.currency')" dense hide-details outlined />
+						</wf-field>
 					</v-col>
 					<v-col cols="7" sm="4">
-						<v-text-field
-							v-model="value" :label="$t('plugins.WorkshopPower.consumption.cost_per_kwh_from_your_bill')" type="number"
-							step="0.01" min="0" dense hide-details outlined
-							@keyup.enter="save()"
-						/>
+						<wf-field id="tariff-value" :label="$t('plugins.WorkshopPower.consumption.cost_per_kwh_from_your_bill')">
+							<v-text-field
+								id="tariff-value" v-model="value" :aria-label="$t('plugins.WorkshopPower.consumption.cost_per_kwh_from_your_bill')" type="number"
+								step="0.01" min="0" dense hide-details outlined
+								@keyup.enter="save()"
+							/>
+						</wf-field>
 					</v-col>
 					<v-col cols="12" sm="3">
 						<wf-action-button :action="saveAct" main :label="$t('plugins.WorkshopPower.consumption.save')" @run="save()" />
@@ -38,6 +42,7 @@
 </template>
 
 <script>
+import WfField from './WfField.vue' // vue/_shared36
 'use strict'
 
 // The price of one kWh (API energy.rate_get / energy.rate_set): everybody who sees the page reads it, changing it is for a
@@ -56,7 +61,7 @@ import { formatMoney } from './money.js'
 import LockReason from './LockReason.vue' // vue/_shared36
 
 export default {
-	components: { LockReason, ErrorNotice, WfActionButton, WfResult },
+	components: { WfField, LockReason, ErrorNotice, WfActionButton, WfResult },
 	mixins: [accessCanMixin],
 	sessionData: ['open'],
 	props: {

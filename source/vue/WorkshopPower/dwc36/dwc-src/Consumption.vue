@@ -27,6 +27,7 @@
 					</div>
 					<help-fold class="mt-3" :title="$t('plugins.WorkshopPower.consumption.summary_help_title')" :what="$t('plugins.WorkshopPower.consumption.summary_help_what')" :why="$t('plugins.WorkshopPower.consumption.summary_help_for')" :if-missing="$t('plugins.WorkshopPower.consumption.summary_help_missing')" :how="$t('plugins.WorkshopPower.consumption.summary_help_how')" />
 				</div>
+				<meter-picker v-if="!lockedSection && ['period', 'jobs', 'history'].includes(section)" v-model="meterView" :meters="listMeters" />
 				<period-section v-if="!lockedSection && section === 'period'" :tariff="tariff" :meter="meterView" />
 				<jobs-section
 					v-if="!lockedSection && section === 'jobs'" :tariff="tariff" :meter="meterView" :has-activity="hasActivity" :running="running" :watts="view.w"
@@ -62,6 +63,7 @@ import PeriodSection from './PeriodSection.vue'
 import JobsSection from './JobsSection.vue'
 import HistorySection from './HistorySection.vue'
 import MeterConfig from './MeterConfig.vue'
+import MeterPicker from './MeterPicker.vue'
 import TariffRow from './TariffRow.vue'
 import { accessCanMixin } from './reason-mixin.js' // what the role and the service say (vue/_shared36)
 import { workshopCan } from './workshop-auth.js'
@@ -83,7 +85,7 @@ export default {
 	// what the previous person read (the tiles, the rate) stays in no data of the page (ESTANDAR 3.1); onSessionChange reads it again
 	sessionData: ['todayData', 'monthData', 'tariff', 'tilesError', 'tariffError'],
 	sessionErrors: ['tilesError', 'tariffError'], // what a refusal or a failure said: cleared when the person signs in, out or changes role (role-mixin.js)
-	components: { ErrorNotice, PageHeader, CardHead, HelpFold, SideTabs, LockedCover, ServiceNotice, StartupPanel, LiveSummary, RunningJob, BudgetCard, PeriodSection, JobsSection, HistorySection, MeterConfig, TariffRow },
+	components: { ErrorNotice, PageHeader, CardHead, HelpFold, SideTabs, LockedCover, ServiceNotice, StartupPanel, LiveSummary, RunningJob, BudgetCard, PeriodSection, JobsSection, HistorySection, MeterConfig, MeterPicker, TariffRow },
 	data() {
 		let medView = '';
 		try {

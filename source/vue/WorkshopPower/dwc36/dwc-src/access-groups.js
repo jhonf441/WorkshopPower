@@ -9,7 +9,7 @@
 //   READ_OPS      the readings (history, period, rate, jobs): no group of buttons, asked once so the page opens with one call
 //   SCREEN_OPS    everything the page asks when it opens, in one call
 
-export const METER_OPS = Object.freeze(['meter.search', 'meter.test', 'meter.save', 'meter.forget', 'meter.settings', 'meter.get'])
+export const METER_OPS = Object.freeze(['meter.search', 'meter.test', 'meter.save', 'meter.forget', 'meter.settings', 'meter.get', 'meter.cloud'])
 export const TARIFF_OPS = Object.freeze(['energy.rate_set'])
 export const PROFILE_OPS = Object.freeze(['profile.set'])
 export const READ_OPS = Object.freeze(['energy.history', 'energy.period', 'energy.rate_get', 'activity.list'])
